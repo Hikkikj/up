@@ -1,0 +1,6 @@
+Test plan (примеры)
+1) Auth test: POST /api/auth with admin/admin123 -> expect 200 and role ADMIN
+2) Admin create artist: POST /api/artists with X-USER=admin -> expect 200 and new artist in GET /api/artists
+3) Seller sell painting: POST /api/sell with X-USER=seller and valid paintingId -> expect 200 and painting status becomes SOLD
+4) Export sales CSV: GET /api/export/sales -> expect CSV with header and records
+Record test results and attach screenshots of console and H2 queries.

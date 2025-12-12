@@ -1,0 +1,24 @@
+@startuml seq_sell
+actor Seller
+participant "UI" as UI
+participant "API Controller" as API
+participant "PaintingRepo" as PRepo
+participant "SaleRepo" as SRepo
+participant "UserRepo" as URepo
+
+Seller -> UI: fill sale form
+UI -> API: POST /api/sell (paintingId, customer, date) + X-USER
+API -> URepo: findByUsername(X-USER)
+activate URepo
+URepo --> API: user
+deactivate URepo
+API -> PRepo: findById(paintingId)
+activate PRepo
+PRepo --> API: painting
+deactivate PRepo
+API -> PRepo: save(painting.status=SOLD)
+API -> SRepo: save(new Sale(...))
+SRepo --> API: sale saved
+API --> UI: 200 OK (sale)
+UI --> Seller: show success
+@enduml

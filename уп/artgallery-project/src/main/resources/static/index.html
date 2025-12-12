@@ -1,0 +1,193 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>AIS «Art Gallery» — Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background:#f7f9fc;}
+    header{background:#8a2be2;color:#fff;padding:12px;border-radius:8px;}
+    .container{max-width:1100px;margin:18px auto;background:#fff;padding:18px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,0.06);}
+    button{background:#8a2be2;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer}
+    input, select {padding:8px;border:1px solid #ddd;border-radius:6px;margin-right:6px}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{border:1px solid #eee;padding:8px;text-align:left}
+    th{background:#faf7ff}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .section{margin-top:16px;padding:12px;border:1px dashed #eee;border-radius:8px}
+  </style>
+</head>
+<body>
+<header><h1>AIS «Art Gallery» — панель</h1></header>
+<div class="container">
+  <div id="authPanel" class="section">
+    <h3>Авторизация (demo)</h3>
+    <input id="loginUser" placeholder="Логин (admin или seller)">
+    <input id="loginPass" type="password" placeholder="Пароль (admin123 или sell123)">
+    <button onclick="login()">Войти</button>
+    <p id="authMsg" style="color:red"></p>
+  </div>
+
+  <div id="mainPanel" style="display:none">
+    <h3>Пользователь: <span id="userName"></span> (роль: <span id="userRole"></span>)</h3>
+
+    <div class="section">
+      <button onclick="loadArtists()">Художники</button>
+      <button onclick="loadPaintings()">Картины</button>
+      <button onclick="loadExhibitions()">Выставки</button>
+      <button onclick="loadSales()">Продажи</button>
+      <button onclick="exportSales()">Экспорт продаж CSV</button>
+    </div>
+
+    <div id="adminPanel" class="section" style="display:none">
+      <h4>Админ: добавление</h4>
+      <div>
+        <input id="artistName" placeholder="Artist name">
+        <input id="artistBio" placeholder="Bio">
+        <button onclick="addArtist()">Добавить художника</button>
+      </div>
+      <div style="margin-top:8px;">
+        <input id="paintTitle" placeholder="Title">
+        <input id="paintYear" placeholder="Year" type="number">
+        <input id="paintPrice" placeholder="Price" type="number">
+        <input id="paintArtistId" placeholder="ArtistId">
+        <button onclick="addPainting()">Добавить картину</button>
+      </div>
+      <div style="margin-top:8px;">
+        <input id="exName" placeholder="Exhibition name">
+        <input id="exStart" placeholder="Start date YYYY-MM-DD">
+        <input id="exEnd" placeholder="End date YYYY-MM-DD">
+        <input id="exLoc" placeholder="Location">
+        <button onclick="addExhibition()">Добавить выставку</button>
+      </div>
+      <p id="adminMsg" style="color:green"></p>
+    </div>
+
+    <div class="section">
+      <h4>Продажа картины (кассир / админ)</h4>
+      <select id="sellPainting"></select>
+      <input id="customerName" placeholder="Покупатель">
+      <input id="saleDate" placeholder="Дата YYYY-MM-DD">
+      <button onclick="sellPainting()">Продать</button>
+      <p id="sellMsg" style="color:green"></p>
+    </div>
+
+    <div id="table" class="section"></div>
+  </div>
+</div>
+
+<script>
+let USERNAME = null;
+let ROLE = null;
+
+async function apiFetch(url, opts){
+  opts = opts || {};
+  opts.headers = opts.headers || {};
+  if (USERNAME) opts.headers['X-USER'] = USERNAME;
+  return fetch(url, opts);
+}
+
+async function login(){
+  let username = document.getElementById("loginUser").value;
+  let password = document.getElementById("loginPass").value;
+  let res = await fetch('/api/auth', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username,password})});
+  if (res.status===200){
+    ROLE = await res.text();
+    USERNAME = username;
+    document.getElementById('userName').innerText = USERNAME;
+    document.getElementById('userRole').innerText = ROLE;
+    document.getElementById('authPanel').style.display = 'none';
+    document.getElementById('mainPanel').style.display = 'block';
+    if (ROLE === 'ADMIN') document.getElementById('adminPanel').style.display = 'block';
+    loadPaintings(); populateSellList();
+  } else {
+    document.getElementById('authMsg').innerText = 'Неверные учётные данные';
+  }
+}
+
+function renderTable(columns, rows){
+  let html = '<table><thead><tr>';
+  for(let c of columns) html += '<th>'+c.label+'</th>';
+  html += '</tr></thead><tbody>';
+  for(let r of rows){
+    html += '<tr>';
+    for(let c of columns) {
+      let parts = c.field.split('.');
+      let val = parts.reduce((o,k)=> o && o[k], r);
+      html += '<td>' + (val === undefined ? '' : val) + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('table').innerHTML = html;
+}
+
+async function loadArtists(){
+  let data = await (await apiFetch('/api/artists')).json();
+  renderTable([{label:'ID',field:'artistId'},{label:'Name',field:'name'},{label:'Bio',field:'bio'}], data);
+}
+async function loadPaintings(){
+  let data = await (await apiFetch('/api/paintings')).json();
+  let rows = data.map(p=>({paintingId:p.paintingId,title:p.title,yearCreated:p.yearCreated,price:p.price,artist:(p.artist? p.artist.name:''),exhibition:(p.exhibition? p.exhibition.name:''),status:p.status}));
+  renderTable([{label:'ID',field:'paintingId'},{label:'Title',field:'title'},{label:'Year',field:'yearCreated'},{label:'Price',field:'price'},{label:'Artist',field:'artist'},{label:'Exhibition',field:'exhibition'},{label:'Status',field:'status'}], rows);
+}
+async function loadExhibitions(){
+  let data = await (await apiFetch('/api/exhibitions')).json();
+  renderTable([{label:'ID',field:'exhibitionId'},{label:'Name',field:'name'},{label:'Start',field:'startDate'},{label:'End',field:'endDate'},{label:'Location',field:'location'}], data);
+}
+async function loadSales(){
+  let data = await (await apiFetch('/api/sales')).json();
+  let rows = data.map(s=>({saleId:s.saleId,painting:(s.painting? s.painting.title:''),customerName:s.customerName,saleDate:s.saleDate,soldPrice:s.soldPrice,seller:(s.seller? s.seller.username:'')}));
+  renderTable([{label:'ID',field:'saleId'},{label:'Painting',field:'painting'},{label:'Customer',field:'customerName'},{label:'Date',field:'saleDate'},{label:'Price',field:'soldPrice'},{label:'Seller',field:'seller'}], rows);
+}
+
+async function populateSellList(){
+  let sel = document.getElementById('sellPainting'); sel.innerHTML = '';
+  let data = await (await apiFetch('/api/paintings')).json();
+  for (let p of data) {
+    if (p.status !== 'SOLD') {
+      let label = `#${p.paintingId} ${p.title} / ${p.artist? p.artist.name : ''} @ ${p.price}`;
+      let opt = document.createElement('option'); opt.value = p.paintingId; opt.text = label; sel.appendChild(opt);
+    }
+  }
+}
+
+// Admin add
+async function addArtist(){
+  let name = document.getElementById('artistName').value, bio=document.getElementById('artistBio').value;
+  let res = await apiFetch('/api/artists', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:name,bio:bio})});
+  document.getElementById('adminMsg').innerText = res.ok ? 'Artist added' : 'Error: '+(await res.text());
+  loadArtists();
+}
+async function addPainting(){
+  let title=document.getElementById('paintTitle').value, year=document.getElementById('paintYear').value, price=document.getElementById('paintPrice').value, artistId=document.getElementById('paintArtistId').value;
+  let res = await apiFetch('/api/paintings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title:title,yearCreated:parseInt(year),price:parseFloat(price),artist:{artistId:parseInt(artistId)},status:'AVAILABLE'})});
+  document.getElementById('adminMsg').innerText = res.ok ? 'Painting added' : 'Error: '+(await res.text());
+  loadPaintings(); populateSellList();
+}
+async function addExhibition(){
+  let name=document.getElementById('exName').value, start=document.getElementById('exStart').value, end=document.getElementById('exEnd').value, loc=document.getElementById('exLoc').value;
+  let res = await apiFetch('/api/exhibitions', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:name,startDate:start,endDate:end,location:loc})});
+  document.getElementById('adminMsg').innerText = res.ok ? 'Exhibition added' : 'Error: '+(await res.text());
+  loadExhibitions();
+}
+
+// Sell
+async function sellPainting(){
+  let paintingId = document.getElementById('sellPainting').value;
+  let customer = document.getElementById('customerName').value;
+  let saleDate = document.getElementById('saleDate').value;
+  let res = await apiFetch('/api/sell', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({paintingId:paintingId,customerName:customer,saleDate:saleDate})});
+  if (res.ok){ let s = await res.json(); document.getElementById('sellMsg').innerText = 'Sold ID: ' + s.saleId; loadSales(); loadPaintings(); populateSellList(); }
+  else document.getElementById('sellMsg').innerText = 'Error: ' + (await res.text());
+}
+
+async function exportSales(){
+  let res = await apiFetch('/api/export/sales');
+  if (!res.ok) { alert('Export failed'); return; }
+  let blob = await res.blob();
+  let url = URL.createObjectURL(blob);
+  let a = document.createElement('a'); a.href = url; a.download='sales.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+</script>
+</body>
+</html>

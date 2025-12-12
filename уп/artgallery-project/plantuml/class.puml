@@ -1,0 +1,12 @@
+@startuml class_artgallery
+class Artist { +artistId:Long; +name:String; +bio:String }
+class Painting { +paintingId:Long; +title:String; +yearCreated:int; +price:double; +status:String }
+class Exhibition { +exhibitionId:Long; +name:String; +startDate:String; +endDate:String; +location:String }
+class Sale { +saleId:Long; +customerName:String; +saleDate:String; +soldPrice:double }
+class User { +userId:Long; +username:String; +role:String }
+
+Artist <-- Painting
+Exhibition <-- Painting
+Painting <-- Sale
+User <-- Sale : seller
+@enduml

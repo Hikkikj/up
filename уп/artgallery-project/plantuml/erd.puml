@@ -1,0 +1,12 @@
+@startuml erd_artgallery
+skinparam dpi 150
+entity "artists" as artists { * artist_id : bigint -- name bio }
+entity "exhibitions" as exhibitions { * exhibition_id : bigint -- name start_date end_date location }
+entity "paintings" as paintings { * painting_id : bigint -- title year_created price artist_id exhibition_id status }
+entity "sales" as sales { * sale_id : bigint -- painting_id customer_name sale_date sold_price seller_id }
+entity "users" as users { * user_id : bigint -- username password role full_name }
+paintings::artist_id }--|| artists::artist_id
+paintings::exhibition_id }--o{ exhibitions::exhibition_id
+sales::painting_id }--|| paintings::painting_id
+sales::seller_id }--|| users::user_id
+@enduml

@@ -1,0 +1,16 @@
+@startuml usecase_artgallery
+left to right direction
+actor "Admin" as Admin
+actor "Seller" as Seller
+rectangle "Art Gallery AIS" {
+  Admin -- (Login)
+  Admin -- (Manage Artists)
+  Admin -- (Manage Paintings)
+  Admin -- (Manage Exhibitions)
+  Admin -- (View Sales)
+  Seller -- (Login)
+  Seller -- (View Paintings)
+  Seller -- (Sell Painting)
+  Seller -- (View Sales)
+}
+@enduml
